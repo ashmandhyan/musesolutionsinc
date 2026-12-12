@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partners · Muse Solutions Inc.</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root { --ink:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --soft:#f5f5f7; --accent:#0066cc; --red:#d70015; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#fff; color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue","Inter","Segoe UI",Arial,sans-serif; -webkit-font-smoothing:antialiased; min-height:100vh; display:flex; flex-direction:column; }
+  header { padding:22px 32px; display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+  header .brand { font-size:14px; font-weight:600; letter-spacing:-0.01em; color:var(--ink); text-decoration:none; }
+  nav { display:flex; gap:22px; font-size:13px; align-items:center; }
+  nav a, nav button { color:var(--muted); text-decoration:none; background:none; border:0; font:inherit; cursor:pointer; }
+  nav a:hover, nav button:hover, nav a.on { color:var(--ink); }
+  main { flex:1; width:100%; max-width:760px; margin:0 auto; padding:40px 24px 80px; }
+  h1 { font-size:clamp(34px,5vw,48px); font-weight:700; letter-spacing:-0.03em; line-height:1.08; }
+  h2 { font-size:22px; font-weight:600; letter-spacing:-0.02em; }
+  .lede { color:var(--muted); font-size:19px; margin-top:12px; line-height:1.4; }
+  .muted { color:var(--muted); }
+  .small { font-size:13px; }
+  .stack > * + * { margin-top:14px; }
+  .card { border:1px solid var(--line); border-radius:18px; padding:24px; }
+  .list { margin-top:36px; }
+  .list > * + * { margin-top:16px; }
+  a.card { display:block; color:inherit; text-decoration:none; transition:border-color .2s, transform .2s; }
+  a.card:hover { border-color:var(--ink); transform:translateY(-1px); }
+  .date { font-size:13px; color:var(--muted); margin-bottom:6px; }
+  .body { margin-top:12px; line-height:1.55; font-size:16px; }
+  .body p + p { margin-top:10px; }
+  .pill { display:inline-block; font-size:12px; font-weight:500; padding:4px 10px; border-radius:980px; background:var(--soft); color:var(--ink); margin-left:8px; vertical-align:middle; }
+  form { margin-top:28px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  input, textarea, select { width:100%; font:inherit; font-size:16px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); }
+  input:focus, textarea:focus, select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(0,102,204,.15); }
+  textarea { min-height:120px; resize:vertical; }
+  .btn { display:inline-block; color:#fff; background:var(--ink); border:0; font:inherit; font-size:15px; font-weight:500; padding:12px 24px; border-radius:980px; cursor:pointer; text-decoration:none; }
+  .btn:hover { background:#000; }
+  .btn.ghost { background:var(--soft); color:var(--ink); }
+  .link { background:none; border:0; color:var(--accent); font:inherit; font-size:14px; cursor:pointer; padding:0; }
+  .link.danger { color:var(--red); }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .msg { font-size:14px; margin-top:14px; min-height:20px; }
+  .msg.err { color:var(--red); }
+  .auth { max-width:400px; margin:6vh auto 0; }
+  .updates { margin-top:28px; border-left:2px solid var(--line); padding-left:18px; }
+  .updates > * + * { margin-top:18px; }
+  hr { border:0; border-top:1px solid var(--line); margin:44px 0; }
+  footer { border-top:1px solid var(--line); margin:0 32px; padding:18px 0 24px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:12px; color:var(--muted); }
+  footer a { color:var(--muted); text-decoration:none; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/">Muse Solutions Inc.</a>
+  <nav id="nav" hidden>
+    <a href="#news" data-r="news">News</a>
+    <a href="#projects" data-r="projects">Projects</a>
+    <a href="#admin" data-r="admin" id="adminLink" hidden>Admin</a>
+    <button id="signOut">Sign out</button>
+  </nav>
+</header>
+<main id="view"><p class="muted">Loading…</p></main>
+<footer>
+  <span>&copy; <span id="y">2026</span> Muse Solutions Inc. · Partner access</span>
+  <a href="/">musesolutionsinc.com</a>
+</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  sendEmailVerification, sendPasswordResetEmail, signOut, GoogleAuthProvider, signInWithPopup }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
+  query, orderBy, Timestamp, arrayUnion }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyAENjb54BFyISWaSSxejbPYJxaqApMhOSE",
+  authDomain: "muse-partners-b6bca.firebaseapp.com",
+  projectId: "muse-partners-b6bca",
+  storageBucket: "muse-partners-b6bca.firebasestorage.app",
+  messagingSenderId: "255396115097",
+  appId: "1:255396115097:web:3b92c6e7ad93b6b2563e08"
+});
+const auth = getAuth(app);
+const db = getFirestore(app);
+const ADMIN = "admin@musesolutionsinc.com";
+const $view = document.getElementById("view");
+const $nav = document.getElementById("nav");
+document.getElementById("y").textContent = new Date().getFullYear();
+document.getElementById("signOut").onclick = () => signOut(auth);
+
+let me = null, isAdmin = false;
+
+// ---------- helpers ----------
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const paras = s => esc(s).split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
+const toDate = v => v?.toDate ? v.toDate() : (v ? new Date(v) : null);
+const fmt = v => { const d = toDate(v); return d ? d.toLocaleDateString("en-US", { year:"numeric", month:"long", day:"numeric" }) : ""; };
+const isoDay = v => { const d = toDate(v) || new Date(); return d.toISOString().slice(0, 10); };
+const nice = e => (e?.code || e?.message || String(e)).replace("auth/", "").replace(/-/g, " ");
+function setMsg(id, text, err) { const el = document.getElementById(id); if (el) { el.textContent = text; el.className = "msg" + (err ? " err" : ""); } }
+
+// ---------- auth screens ----------
+function loginView(mode = "signin") {
+  $nav.hidden = true;
+  const titles = { signin: "Partner login", create: "Set up your access", reset: "Reset password" };
+  const ledes = {
+    signin: "Sign in with the email address Muse invited.",
+    create: "First time here? Create a password for your invited email.",
+    reset: "We'll email you a link to set a new password."
+  };
+  $view.innerHTML = `
+    <div class="auth">
+      <h1>${titles[mode]}</h1>
+      <p class="lede">${ledes[mode]}</p>
+      <form id="f" class="stack">
+        <div><label for="em">Email</label><input id="em" type="email" autocomplete="email" required></div>
+        ${mode !== "reset" ? `<div><label for="pw">Password</label><input id="pw" type="password" minlength="8" autocomplete="${mode === "create" ? "new-password" : "current-password"}" required></div>` : ""}
+        <div class="row"><button class="btn" type="submit">${mode === "signin" ? "Sign in" : mode === "create" ? "Create password" : "Send link"}</button></div>
+        <div id="m" class="msg"></div>
+        <div class="row small">
+          ${mode !== "signin" ? `<button type="button" class="link" data-m="signin">Back to sign in</button>` : ""}
+          ${mode !== "create" ? `<button type="button" class="link" data-m="create">First time? Set up access</button>` : ""}
+          ${mode !== "reset" ? `<button type="button" class="link" data-m="reset">Forgot password?</button>` : ""}
+        </div>
+      </form>
+      <hr>
+      <p class="small muted">Muse admin? <button type="button" class="link" id="g">Sign in with Google</button></p>
+    </div>`;
+  $view.querySelectorAll("[data-m]").forEach(b => b.onclick = () => loginView(b.dataset.m));
+  document.getElementById("g").onclick = async () => {
+    try { await signInWithPopup(auth, new GoogleAuthProvider().setCustomParameters({ login_hint: ADMIN, prompt: "select_account" })); }
+    catch (e) { setMsg("m", nice(e), true); }
+  };
+  document.getElementById("f").onsubmit = async ev => {
+    ev.preventDefault();
+    const em = document.getElementById("em").value.trim().toLowerCase();
+    const pw = document.getElementById("pw")?.value;
+    setMsg("m", "Working…");
+    try {
+      if (mode === "signin") await signInWithEmailAndPassword(auth, em, pw);
+      else if (mode === "create") {
+        const cred = await createUserWithEmailAndPassword(auth, em, pw);
+        await sendEmailVerification(cred.user, { url: location.origin + "/partners/" });
+      } else {
+        await sendPasswordResetEmail(auth, em, { url: location.origin + "/partners/" });
+        setMsg("m", "If that email has access, a reset link is on its way.");
+      }
+    } catch (e) {
+      const c = e?.code || "";
+      if (c.includes("invalid-credential") || c.includes("wrong-password") || c.includes("user-not-found"))
+        setMsg("m", "That email and password don't match. First time? Use \"Set up access\".", true);
+      else if (c.includes("email-already-in-use")) setMsg("m", "That email already has a password. Sign in, or reset it.", true);
+      else if (c.includes("weak-password")) setMsg("m", "Use at least 8 characters.", true);
+      else setMsg("m", nice(e), true);
+    }
+  };
+}
+
+function verifyView() {
+  $nav.hidden = true;
+  $view.innerHTML = `
+    <div class="auth">
+      <h1>Check your email</h1>
+      <p class="lede">We sent a verification link to ${esc(me.email)}. Open it, then come back and refresh this page.</p>
+      <div class="row" style="margin-top:28px">
+        <button class="btn" id="r">I've verified</button>
+        <button class="btn ghost" id="s">Resend email</button>
+      </div>
+      <div id="m" class="msg"></div>
+      <p class="small" style="margin-top:20px"><button class="link" id="o">Use a different email</button></p>
+    </div>`;
+  document.getElementById("r").onclick = async () => { await me.reload(); await me.getIdToken(true); route(true); };
+  document.getElementById("s").onclick = async () => {
+    try { await sendEmailVerification(me, { url: location.origin + "/partners/" }); setMsg("m", "Sent."); }
+    catch (e) { setMsg("m", nice(e), true); }
+  };
+  document.getElementById("o").onclick = () => signOut(auth);
+}
+
+function deniedView() {
+  $nav.hidden = true;
+  $view.innerHTML = `
+    <div class="auth">
+      <h1>Not on the list yet</h1>
+      <p class="lede">${esc(me.email)} doesn't have partner access. If you think it should, email <a href="mailto:${ADMIN}">${ADMIN}</a>.</p>
+      <p style="margin-top:28px"><button class="btn ghost" id="o">Sign out</button></p>
+    </div>`;
+  document.getElementById("o").onclick = () => signOut(auth);
+}
+
+// ---------- partner views ----------
+async function newsView() {
+  $view.innerHTML = `<h1>News</h1><p class="lede">Updates from Muse Solutions.</p><div class="list" id="l"><p class="muted">Loading…</p></div>`;
+  const snap = await getDocs(query(collection(db, "posts"), orderBy("date", "desc")));
+  const l = document.getElementById("l");
+  if (snap.empty) { l.innerHTML = `<p class="muted">No news yet.</p>`; return; }
+  l.innerHTML = snap.docs.map(d => { const p = d.data(); return `
+    <article class="card">
+      <div class="date">${fmt(p.date)}</div>
+      <h2>${esc(p.title)}</h2>
+      <div class="body">${paras(p.body)}</div>
+    </article>`; }).join("");
+}
+
+async function projectsView() {
+  $view.innerHTML = `<h1>Projects</h1><p class="lede">What we're building.</p><div class="list" id="l"><p class="muted">Loading…</p></div>`;
+  const snap = await getDocs(query(collection(db, "projects"), orderBy("order", "asc")));
+  const l = document.getElementById("l");
+  if (snap.empty) { l.innerHTML = `<p class="muted">No projects yet.</p>`; return; }
+  l.innerHTML = snap.docs.map(d => { const p = d.data(); return `
+    <a class="card" href="#project/${encodeURIComponent(d.id)}">
+      <h2>${esc(p.title)}<span class="pill">${esc(p.status)}</span></h2>
+      <p class="body muted">${esc(p.summary)}</p>
+    </a>`; }).join("");
+}
+
+async function projectView(id) {
+  $view.innerHTML = `<p class="muted">Loading…</p>`;
+  const s = await getDoc(doc(db, "projects", id));
+  if (!s.exists()) { $view.innerHTML = `<p class="muted">Project not found. <a href="#projects">All projects</a></p>`; return; }
+  const p = s.data();
+  const ups = [...(p.updates || [])].sort((a, b) => toDate(b.date) - toDate(a.date));
+  $view.innerHTML = `
+    <p class="small"><a href="#projects" style="color:var(--accent);text-decoration:none">‹ All projects</a></p>
+    <h1 style="margin-top:14px">${esc(p.title)}</h1>
+    <p style="margin-top:14px"><span class="pill" style="margin-left:0">${esc(p.status)}</span></p>
+    <div class="body lede">${paras(p.summary)}</div>
+    ${p.details ? `<div class="body" style="margin-top:24px">${paras(p.details)}</div>` : ""}
+    <hr>
+    <h2>Updates</h2>
+    ${ups.length ? `<div class="updates">${ups.map(u => `<div><div class="date">${fmt(u.date)}</div><div class="body" style="margin-top:4px">${paras(u.text)}</div></div>`).join("")}</div>`
+                 : `<p class="muted" style="margin-top:12px">No updates yet.</p>`}`;
+}
+
+// ---------- admin ----------
+async function adminView() {
+  if (!isAdmin) { location.hash = "#news"; return; }
+  const [posts, projects, partners] = await Promise.all([
+    getDocs(query(collection(db, "posts"), orderBy("date", "desc"))),
+    getDocs(query(collection(db, "projects"), orderBy("order", "asc"))),
+    getDocs(collection(db, "partners"))
+  ]);
+  const projOpts = projects.docs.map(d => `<option value="${esc(d.id)}">${esc(d.data().title)}</option>`).join("");
+  $view.innerHTML = `
+    <h1>Admin</h1>
+    <p class="lede">Only ${ADMIN} sees this page.</p>
+
+    <hr><h2>Partners</h2>
+    <p class="small muted" style="margin-top:6px">Add an email, then tell the partner to open musesolutionsinc.com/partners and choose "First time? Set up access".</p>
+    <form id="fPartner" class="row"><input id="pEmail" type="email" placeholder="name@company.com" required style="flex:1;min-width:220px"><button class="btn">Add partner</button></form>
+    <div id="mPartner" class="msg"></div>
+    <div class="list" style="margin-top:12px">${partners.docs.map(d => `<div class="row" style="justify-content:space-between"><span>${esc(d.id)}</span><button class="link danger" data-del-partner="${esc(d.id)}">Remove</button></div>`).join("") || `<p class="muted small">No partners yet.</p>`}</div>
+
+    <hr><h2>New post</h2>
+    <form id="fPost" class="stack">
+      <div><label>Title</label><input id="nTitle" required></div>
+      <div><label>Date</label><input id="nDate" type="date" value="${isoDay()}" required></div>
+      <div><label>Body</label><textarea id="nBody" required></textarea></div>
+      <button class="btn">Publish post</button>
+    </form>
+    <div id="mPost" class="msg"></div>
+    <div class="list" style="margin-top:12px">${posts.docs.map(d => `<div class="row" style="justify-content:space-between"><span>${fmt(d.data().date)} · ${esc(d.data().title)}</span><button class="link danger" data-del-post="${esc(d.id)}">Delete</button></div>`).join("")}</div>
+
+    <hr><h2>New project</h2>
+    <form id="fProj" class="stack">
+      <div><label>Title</label><input id="jTitle" required></div>
+      <div><label>Status</label><input id="jStatus" placeholder="Exploring, Building, Live…" required></div>
+      <div><label>Summary (shown on the list)</label><textarea id="jSummary" required style="min-height:80px"></textarea></div>
+      <div><label>Details (optional, shown on the project page)</label><textarea id="jDetails"></textarea></div>
+      <button class="btn">Create project</button>
+    </form>
+    <div id="mProj" class="msg"></div>
+
+    <hr><h2>Update a project</h2>
+    <form id="fUp" class="stack">
+      <div><label>Project</label><select id="uProj" required>${projOpts}</select></div>
+      <div><label>New status (optional)</label><input id="uStatus"></div>
+      <div><label>Date</label><input id="uDate" type="date" value="${isoDay()}" required></div>
+      <div><label>Update</label><textarea id="uText" required></textarea></div>
+      <button class="btn">Post update</button>
+    </form>
+    <div id="mUp" class="msg"></div>
+    <div class="list" style="margin-top:12px">${projects.docs.map(d => `<div class="row" style="justify-content:space-between"><span>${esc(d.data().title)} <span class="pill">${esc(d.data().status)}</span></span><button class="link danger" data-del-proj="${esc(d.id)}">Delete</button></div>`).join("")}</div>`;
+
+  const day = v => Timestamp.fromDate(new Date(v + "T12:00:00"));
+  const val = id => document.getElementById(id).value.trim();
+  const wrap = (form, msg, fn) => document.getElementById(form).onsubmit = async e => {
+    e.preventDefault(); setMsg(msg, "Saving…");
+    try { await fn(); setMsg(msg, "Saved."); setTimeout(adminView, 600); } catch (err) { setMsg(msg, nice(err), true); }
+  };
+  wrap("fPartner", "mPartner", () => setDoc(doc(db, "partners", val("pEmail").toLowerCase()), { addedAt: Timestamp.now() }));
+  wrap("fPost", "mPost", () => addDoc(collection(db, "posts"), { title: val("nTitle"), date: day(val("nDate")), body: val("nBody") }));
+  wrap("fProj", "mProj", () => addDoc(collection(db, "projects"), {
+    title: val("jTitle"), status: val("jStatus"), summary: val("jSummary"), details: val("jDetails"),
+    order: Date.now(), updates: []
+  }));
+  wrap("fUp", "mUp", () => {
+    const patch = { updates: arrayUnion({ date: day(val("uDate")), text: val("uText") }) };
+    if (val("uStatus")) patch.status = val("uStatus");
+    return updateDoc(doc(db, "projects", val("uProj")), patch);
+  });
+  const del = (attr, coll, label) => $view.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = async () => {
+    if (!confirm(`Delete this ${label}? This can't be undone.`)) return;
+    await deleteDoc(doc(db, coll, b.getAttribute(attr))); adminView();
+  });
+  del("data-del-partner", "partners", "partner");
+  del("data-del-post", "posts", "post");
+  del("data-del-proj", "projects", "project");
+}
+
+// ---------- router ----------
+async function route() {
+  if (!me) return loginView();
+  if (!me.emailVerified) return verifyView();
+  isAdmin = me.email.toLowerCase() === ADMIN;
+  if (!isAdmin) {
+    try { const s = await getDoc(doc(db, "partners", me.email.toLowerCase())); if (!s.exists()) return deniedView(); }
+    catch { return deniedView(); }
+  }
+  $nav.hidden = false;
+  document.getElementById("adminLink").hidden = !isAdmin;
+  const h = location.hash.slice(1) || "news";
+  const [r, id] = h.split("/");
+  $nav.querySelectorAll("[data-r]").forEach(a => a.classList.toggle("on", a.dataset.r === (r === "project" ? "projects" : r)));
+  try {
+    if (r === "projects") await projectsView();
+    else if (r === "project" && id) await projectView(decodeURIComponent(id));
+    else if (r === "admin") await adminView();
+    else await newsView();
+  } catch (e) { $view.innerHTML = `<p class="msg err">Couldn't load this page: ${esc(nice(e))}</p>`; }
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+onAuthStateChanged(auth, u => { me = u; route(); });
+</script>
+</body>
+</html>
