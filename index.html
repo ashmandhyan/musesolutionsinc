@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muse Solutions Inc.</title>
+<meta name="description" content="Muse Solutions Inc. Where ideas get built.">
+<meta property="og:title" content="Muse Solutions Inc.">
+<meta property="og:description" content="Where ideas get built.">
+<style>
+  :root {
+    --ink: #1d1d1f;
+    --muted: #6e6e73;
+    --line: #d2d2d7;
+    --accent: #0066cc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #ffffff;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Inter", "Segoe UI", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  header {
+    padding: 22px 32px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 24px 8vh;
+  }
+  .eyebrow {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+    margin-bottom: 18px;
+    opacity: 0;
+    animation: rise 0.9s ease-out 0.1s forwards;
+  }
+  h1 {
+    font-size: clamp(44px, 8vw, 88px);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.04;
+    opacity: 0;
+    animation: rise 0.9s ease-out 0.25s forwards;
+  }
+  .sub {
+    margin-top: 22px;
+    font-size: clamp(19px, 2.4vw, 24px);
+    font-weight: 400;
+    color: var(--muted);
+    letter-spacing: -0.01em;
+    max-width: 30ch;
+    line-height: 1.4;
+    opacity: 0;
+    animation: rise 0.9s ease-out 0.4s forwards;
+  }
+  .contact {
+    margin-top: 40px;
+    opacity: 0;
+    animation: rise 0.9s ease-out 0.55s forwards;
+  }
+  .contact a {
+    display: inline-block;
+    color: #fff;
+    background: var(--ink);
+    text-decoration: none;
+    font-size: 16px;
+    font-weight: 500;
+    padding: 13px 26px;
+    border-radius: 980px;
+    transition: background 0.2s ease;
+  }
+  .contact a:hover { background: #000; }
+  footer {
+    border-top: 1px solid var(--line);
+    margin: 0 32px;
+    padding: 18px 0 24px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  footer a { color: var(--muted); text-decoration: none; }
+  footer a:hover { color: var(--accent); text-decoration: underline; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .eyebrow, h1, .sub, .contact { animation: none; opacity: 1; }
+  }
+</style>
+</head>
+<body>
+  <header>Muse Solutions Inc.</header>
+  <main>
+    <p class="eyebrow">Coming soon</p>
+    <h1>Where ideas<br>get built.</h1>
+    <p class="sub">Muse Solutions Inc. is a home for new ventures, from first idea to first launch.</p>
+    <div class="contact"><a href="mailto:admin@musesolutionsinc.com">Get in touch</a></div>
+  </main>
+  <footer>
+    <span>&copy; <span id="y">2026</span> Muse Solutions Inc.</span>
+    <a href="https://ashmandhyan.com" rel="noopener">ashmandhyan.com</a>
+  </footer>
+  <script>document.getElementById('y').textContent = new Date().getFullYear();</script>
+</body>
+</html>
