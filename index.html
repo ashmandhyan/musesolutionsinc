@@ -30,7 +30,12 @@
     font-size: 14px;
     font-weight: 600;
     letter-spacing: -0.01em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
   }
+  .plink { font-weight: 400; font-size: 13px; color: var(--muted); text-decoration: none; }
+  .plink:hover { color: var(--accent); }
   main {
     flex: 1;
     display: flex;
@@ -108,7 +113,7 @@
 </style>
 </head>
 <body>
-  <header>Muse Solutions Inc.</header>
+  <header><span>Muse Solutions Inc.</span><a class="plink" href="/partners/">Partner login</a></header>
   <main>
     <p class="eyebrow">Coming soon</p>
     <h1>Where ideas<br>get built.</h1>
