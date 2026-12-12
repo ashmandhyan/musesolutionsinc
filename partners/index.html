@@ -74,7 +74,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWith
   sendEmailVerification, sendPasswordResetEmail, signOut, GoogleAuthProvider, signInWithPopup }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
-  query, orderBy, Timestamp, arrayUnion }
+  query, orderBy, where, Timestamp, arrayUnion }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -100,7 +100,10 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&l
 const paras = s => esc(s).split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 const toDate = v => v?.toDate ? v.toDate() : (v ? new Date(v) : null);
 const fmt = v => { const d = toDate(v); return d ? d.toLocaleDateString("en-US", { year:"numeric", month:"long", day:"numeric" }) : ""; };
-const isoDay = v => { const d = toDate(v) || new Date(); return d.toISOString().slice(0, 10); };
+const isoDay = v => { const d = toDate(v) || new Date(); const p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const STAGES = [["ideas", "Ideas"], ["testing", "In testing"], ["live", "Live"]];
+const stageOf = p => STAGES.some(s => s[0] === p.stage) ? p.stage : "ideas";
+const stageLabel = p => STAGES.find(s => s[0] === stageOf(p))[1];
 const nice = e => (e?.code || e?.message || String(e)).replace("auth/", "").replace(/-/g, " ");
 function setMsg(id, text, err) { const el = document.getElementById(id); if (el) { el.textContent = text; el.className = "msg" + (err ? " err" : ""); } }
 
@@ -207,28 +210,43 @@ async function newsView() {
     </article>`; }).join("");
 }
 
+// Projects a partner may see: admin sees all, partners only those listing their email
+function projectsQuery() {
+  return isAdmin ? collection(db, "projects")
+                 : query(collection(db, "projects"), where("access", "array-contains", me.email.toLowerCase()));
+}
+const byOrder = (a, b) => (a.data().order || 0) - (b.data().order || 0);
+
 async function projectsView() {
-  $view.innerHTML = `<h1>Projects</h1><p class="lede">What we're building.</p><div class="list" id="l"><p class="muted">Loading…</p></div>`;
-  const snap = await getDocs(query(collection(db, "projects"), orderBy("order", "asc")));
+  $view.innerHTML = `<h1>Projects</h1><p class="lede">What we're building.</p><div id="l"><p class="muted" style="margin-top:36px">Loading…</p></div>`;
+  const snap = await getDocs(projectsQuery());
+  const docs = snap.docs.sort(byOrder);
   const l = document.getElementById("l");
-  if (snap.empty) { l.innerHTML = `<p class="muted">No projects yet.</p>`; return; }
-  l.innerHTML = snap.docs.map(d => { const p = d.data(); return `
-    <a class="card" href="#project/${encodeURIComponent(d.id)}">
-      <h2>${esc(p.title)}<span class="pill">${esc(p.status)}</span></h2>
-      <p class="body muted">${esc(p.summary)}</p>
-    </a>`; }).join("");
+  if (!docs.length) { l.innerHTML = `<p class="muted" style="margin-top:36px">No projects shared with you yet.</p>`; return; }
+  l.innerHTML = STAGES.map(([key, label]) => {
+    const inStage = docs.filter(d => stageOf(d.data()) === key);
+    return `<section style="margin-top:48px">
+      <h2>${label} <span class="muted" style="font-weight:400">${inStage.length}</span></h2>
+      <div class="list" style="margin-top:16px">${inStage.map(d => { const p = d.data(); return `
+        <a class="card" href="#project/${encodeURIComponent(d.id)}">
+          <h2>${esc(p.title)}</h2>
+          <p class="body muted">${esc(p.summary)}</p>
+        </a>`; }).join("") || `<p class="muted small">Nothing here yet.</p>`}</div>
+    </section>`;
+  }).join("");
 }
 
 async function projectView(id) {
   $view.innerHTML = `<p class="muted">Loading…</p>`;
-  const s = await getDoc(doc(db, "projects", id));
-  if (!s.exists()) { $view.innerHTML = `<p class="muted">Project not found. <a href="#projects">All projects</a></p>`; return; }
+  let s = null;
+  try { s = await getDoc(doc(db, "projects", id)); } catch { s = null; }
+  if (!s || !s.exists()) { $view.innerHTML = `<p class="muted">Project not found. <a href="#projects">All projects</a></p>`; return; }
   const p = s.data();
   const ups = [...(p.updates || [])].sort((a, b) => toDate(b.date) - toDate(a.date));
   $view.innerHTML = `
     <p class="small"><a href="#projects" style="color:var(--accent);text-decoration:none">‹ All projects</a></p>
     <h1 style="margin-top:14px">${esc(p.title)}</h1>
-    <p style="margin-top:14px"><span class="pill" style="margin-left:0">${esc(p.status)}</span></p>
+    <p style="margin-top:14px"><span class="pill" style="margin-left:0">${stageLabel(p)}</span></p>
     <div class="body lede">${paras(p.summary)}</div>
     ${p.details ? `<div class="body" style="margin-top:24px">${paras(p.details)}</div>` : ""}
     <hr>
@@ -240,23 +258,68 @@ async function projectView(id) {
 // ---------- admin ----------
 async function adminView() {
   if (!isAdmin) { location.hash = "#news"; return; }
-  const [posts, projects, partners] = await Promise.all([
+  const [posts, projectsSnap, partners] = await Promise.all([
     getDocs(query(collection(db, "posts"), orderBy("date", "desc"))),
-    getDocs(query(collection(db, "projects"), orderBy("order", "asc"))),
+    getDocs(collection(db, "projects")),
     getDocs(collection(db, "partners"))
   ]);
-  const projOpts = projects.docs.map(d => `<option value="${esc(d.id)}">${esc(d.data().title)}</option>`).join("");
+  const projects = projectsSnap.docs.sort(byOrder);
+  const emails = partners.docs.map(d => d.id).sort();
+  const stageSelect = (id, cur) => `<select id="${id}">${STAGES.map(([k, l]) => `<option value="${k}"${k === cur ? " selected" : ""}>${l}</option>`).join("")}</select>`;
+  const accessBoxes = (name, list) => emails.length
+    ? emails.map(e => `<label class="row small" style="color:var(--ink);margin:6px 0;gap:8px"><input type="checkbox" name="${esc(name)}" value="${esc(e)}" style="width:auto"${list.includes(e) ? " checked" : ""}> ${esc(e)}</label>`).join("")
+    : `<p class="small muted">Add partners above first.</p>`;
+  const checked = name => [...$view.querySelectorAll(`input[name="${CSS.escape(name)}"]:checked`)].map(i => i.value);
+
   $view.innerHTML = `
     <h1>Admin</h1>
     <p class="lede">Only ${ADMIN} sees this page.</p>
 
     <hr><h2>Partners</h2>
-    <p class="small muted" style="margin-top:6px">Add an email, then tell the partner to open musesolutionsinc.com/partners and choose "First time? Set up access".</p>
+    <p class="small muted" style="margin-top:6px">Add an email, then tell the partner to open musesolutionsinc.com/partners and choose "First time? Set up access". Every partner sees News. They only see the projects you give them access to below.</p>
     <form id="fPartner" class="row"><input id="pEmail" type="email" placeholder="name@company.com" required style="flex:1;min-width:220px"><button class="btn">Add partner</button></form>
     <div id="mPartner" class="msg"></div>
-    <div class="list" style="margin-top:12px">${partners.docs.map(d => `<div class="row" style="justify-content:space-between"><span>${esc(d.id)}</span><button class="link danger" data-del-partner="${esc(d.id)}">Remove</button></div>`).join("") || `<p class="muted small">No partners yet.</p>`}</div>
+    <div class="list" style="margin-top:12px">${emails.map(e => `<div class="row" style="justify-content:space-between"><span>${esc(e)}</span><button class="link danger" data-del-partner="${esc(e)}">Remove</button></div>`).join("") || `<p class="muted small">No partners yet.</p>`}</div>
+
+    <hr><h2>Projects and access</h2>
+    <p class="small muted" style="margin-top:6px">Set each project's stage and tick who can see it.</p>
+    <div class="list">${projects.map(d => { const p = d.data(); return `
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h2>${esc(p.title)}</h2>
+          <a class="link small" href="#project/${encodeURIComponent(d.id)}">View</a>
+        </div>
+        <div style="margin-top:14px"><label>Stage</label>${stageSelect("st-" + d.id, stageOf(p))}</div>
+        <div style="margin-top:14px"><label>Who can see it</label>${accessBoxes("ac-" + d.id, p.access || [])}</div>
+        <div class="row" style="margin-top:14px;justify-content:space-between">
+          <button class="btn" data-save-proj="${esc(d.id)}">Save</button>
+          <button class="link danger" data-del-proj="${esc(d.id)}">Delete project</button>
+        </div>
+        <div class="msg" id="m-${esc(d.id)}"></div>
+      </div>`; }).join("") || `<p class="muted small">No projects yet.</p>`}</div>
+
+    <hr><h2>New project</h2>
+    <form id="fProj" class="stack">
+      <div><label>Title</label><input id="jTitle" required></div>
+      <div><label>Stage</label>${stageSelect("jStage", "ideas")}</div>
+      <div><label>Summary (shown on the list)</label><textarea id="jSummary" required style="min-height:80px"></textarea></div>
+      <div><label>Details (optional, shown on the project page)</label><textarea id="jDetails"></textarea></div>
+      <div><label>Who can see it</label>${accessBoxes("jAccess", [])}</div>
+      <button class="btn">Create project</button>
+    </form>
+    <div id="mProj" class="msg"></div>
+
+    <hr><h2>Post a project update</h2>
+    <form id="fUp" class="stack">
+      <div><label>Project</label><select id="uProj" required>${projects.map(d => `<option value="${esc(d.id)}">${esc(d.data().title)}</option>`).join("")}</select></div>
+      <div><label>Date</label><input id="uDate" type="date" value="${isoDay()}" required></div>
+      <div><label>Update</label><textarea id="uText" required></textarea></div>
+      <button class="btn">Post update</button>
+    </form>
+    <div id="mUp" class="msg"></div>
 
     <hr><h2>New post</h2>
+    <p class="small muted" style="margin-top:6px">News posts are visible to every partner.</p>
     <form id="fPost" class="stack">
       <div><label>Title</label><input id="nTitle" required></div>
       <div><label>Date</label><input id="nDate" type="date" value="${isoDay()}" required></div>
@@ -264,28 +327,7 @@ async function adminView() {
       <button class="btn">Publish post</button>
     </form>
     <div id="mPost" class="msg"></div>
-    <div class="list" style="margin-top:12px">${posts.docs.map(d => `<div class="row" style="justify-content:space-between"><span>${fmt(d.data().date)} · ${esc(d.data().title)}</span><button class="link danger" data-del-post="${esc(d.id)}">Delete</button></div>`).join("")}</div>
-
-    <hr><h2>New project</h2>
-    <form id="fProj" class="stack">
-      <div><label>Title</label><input id="jTitle" required></div>
-      <div><label>Status</label><input id="jStatus" placeholder="Exploring, Building, Live…" required></div>
-      <div><label>Summary (shown on the list)</label><textarea id="jSummary" required style="min-height:80px"></textarea></div>
-      <div><label>Details (optional, shown on the project page)</label><textarea id="jDetails"></textarea></div>
-      <button class="btn">Create project</button>
-    </form>
-    <div id="mProj" class="msg"></div>
-
-    <hr><h2>Update a project</h2>
-    <form id="fUp" class="stack">
-      <div><label>Project</label><select id="uProj" required>${projOpts}</select></div>
-      <div><label>New status (optional)</label><input id="uStatus"></div>
-      <div><label>Date</label><input id="uDate" type="date" value="${isoDay()}" required></div>
-      <div><label>Update</label><textarea id="uText" required></textarea></div>
-      <button class="btn">Post update</button>
-    </form>
-    <div id="mUp" class="msg"></div>
-    <div class="list" style="margin-top:12px">${projects.docs.map(d => `<div class="row" style="justify-content:space-between"><span>${esc(d.data().title)} <span class="pill">${esc(d.data().status)}</span></span><button class="link danger" data-del-proj="${esc(d.id)}">Delete</button></div>`).join("")}</div>`;
+    <div class="list" style="margin-top:12px">${posts.docs.map(d => `<div class="row" style="justify-content:space-between"><span>${fmt(d.data().date)} · ${esc(d.data().title)}</span><button class="link danger" data-del-post="${esc(d.id)}">Delete</button></div>`).join("")}</div>`;
 
   const day = v => Timestamp.fromDate(new Date(v + "T12:00:00"));
   const val = id => document.getElementById(id).value.trim();
@@ -296,19 +338,30 @@ async function adminView() {
   wrap("fPartner", "mPartner", () => setDoc(doc(db, "partners", val("pEmail").toLowerCase()), { addedAt: Timestamp.now() }));
   wrap("fPost", "mPost", () => addDoc(collection(db, "posts"), { title: val("nTitle"), date: day(val("nDate")), body: val("nBody") }));
   wrap("fProj", "mProj", () => addDoc(collection(db, "projects"), {
-    title: val("jTitle"), status: val("jStatus"), summary: val("jSummary"), details: val("jDetails"),
-    order: Date.now(), updates: []
+    title: val("jTitle"), stage: val("jStage"), summary: val("jSummary"), details: val("jDetails"),
+    access: checked("jAccess"), order: Date.now(), updates: []
   }));
-  wrap("fUp", "mUp", () => {
-    const patch = { updates: arrayUnion({ date: day(val("uDate")), text: val("uText") }) };
-    if (val("uStatus")) patch.status = val("uStatus");
-    return updateDoc(doc(db, "projects", val("uProj")), patch);
+  wrap("fUp", "mUp", () => updateDoc(doc(db, "projects", val("uProj")), { updates: arrayUnion({ date: day(val("uDate")), text: val("uText") }) }));
+
+  $view.querySelectorAll("[data-save-proj]").forEach(b => b.onclick = async () => {
+    const id = b.getAttribute("data-save-proj");
+    setMsg("m-" + id, "Saving…");
+    try {
+      await updateDoc(doc(db, "projects", id), { stage: document.getElementById("st-" + id).value, access: checked("ac-" + id) });
+      setMsg("m-" + id, "Saved.");
+    } catch (err) { setMsg("m-" + id, nice(err), true); }
   });
-  const del = (attr, coll, label) => $view.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = async () => {
+  const del = (attr, coll, label, after) => $view.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = async () => {
     if (!confirm(`Delete this ${label}? This can't be undone.`)) return;
-    await deleteDoc(doc(db, coll, b.getAttribute(attr))); adminView();
+    const id = b.getAttribute(attr);
+    await deleteDoc(doc(db, coll, id));
+    if (after) await after(id);
+    adminView();
   });
-  del("data-del-partner", "partners", "partner");
+  // Removing a partner also takes them off every project
+  del("data-del-partner", "partners", "partner", email => Promise.all(projects
+    .filter(d => (d.data().access || []).includes(email))
+    .map(d => updateDoc(doc(db, "projects", d.id), { access: (d.data().access || []).filter(e => e !== email) }))));
   del("data-del-post", "posts", "post");
   del("data-del-proj", "projects", "project");
 }
