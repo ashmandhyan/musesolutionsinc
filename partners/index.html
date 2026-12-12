@@ -289,6 +289,21 @@ async function adminView() {
           <h2>${esc(p.title)}</h2>
           <a class="link small" href="#project/${encodeURIComponent(d.id)}">View</a>
         </div>
+        <details style="margin-top:14px">
+          <summary class="link small" style="cursor:pointer">Edit title, text and updates</summary>
+          <div class="stack" style="margin-top:14px">
+            <div><label>Title</label><input id="et-${esc(d.id)}" value="${esc(p.title)}"></div>
+            <div><label>Summary</label><textarea id="es-${esc(d.id)}" style="min-height:80px">${esc(p.summary)}</textarea></div>
+            <div><label>Details</label><textarea id="ed-${esc(d.id)}" style="min-height:200px">${esc(p.details)}</textarea></div>
+            ${(p.updates || []).map((u, i) => `
+              <div class="card" style="padding:16px">
+                <div class="row" style="justify-content:space-between"><label style="margin:0">Update ${i + 1}</label>
+                  <label class="row small" style="gap:6px;margin:0;color:var(--red)"><input type="checkbox" id="ux-${esc(d.id)}-${i}" style="width:auto"> Delete</label></div>
+                <input type="date" id="ud-${esc(d.id)}-${i}" value="${isoDay(u.date)}" style="margin-top:8px">
+                <textarea id="ut-${esc(d.id)}-${i}" style="margin-top:8px;min-height:80px">${esc(u.text)}</textarea>
+              </div>`).join("")}
+          </div>
+        </details>
         <div style="margin-top:14px"><label>Stage</label>${stageSelect("st-" + d.id, stageOf(p))}</div>
         <div style="margin-top:14px"><label>Who can see it</label>${accessBoxes("ac-" + d.id, p.access || [])}</div>
         <div class="row" style="margin-top:14px;justify-content:space-between">
@@ -327,7 +342,19 @@ async function adminView() {
       <button class="btn">Publish post</button>
     </form>
     <div id="mPost" class="msg"></div>
-    <div class="list" style="margin-top:12px">${posts.docs.map(d => `<div class="row" style="justify-content:space-between"><span>${fmt(d.data().date)} · ${esc(d.data().title)}</span><button class="link danger" data-del-post="${esc(d.id)}">Delete</button></div>`).join("")}</div>`;
+    <div class="list" style="margin-top:12px">${posts.docs.map(d => { const p = d.data(); return `
+      <div class="card" style="padding:16px">
+        <div class="row" style="justify-content:space-between"><span>${fmt(p.date)} · ${esc(p.title)}</span><button class="link danger" data-del-post="${esc(d.id)}">Delete</button></div>
+        <details style="margin-top:8px"><summary class="link small" style="cursor:pointer">Edit</summary>
+          <div class="stack" style="margin-top:12px">
+            <div><label>Title</label><input id="pt-${esc(d.id)}" value="${esc(p.title)}"></div>
+            <div><label>Date</label><input type="date" id="pd-${esc(d.id)}" value="${isoDay(p.date)}"></div>
+            <div><label>Body</label><textarea id="pb-${esc(d.id)}">${esc(p.body)}</textarea></div>
+            <button class="btn" data-save-post="${esc(d.id)}">Save post</button>
+            <div class="msg" id="mp-${esc(d.id)}"></div>
+          </div>
+        </details>
+      </div>`; }).join("")}</div>`;
 
   const day = v => Timestamp.fromDate(new Date(v + "T12:00:00"));
   const val = id => document.getElementById(id).value.trim();
@@ -347,9 +374,30 @@ async function adminView() {
     const id = b.getAttribute("data-save-proj");
     setMsg("m-" + id, "Saving…");
     try {
-      await updateDoc(doc(db, "projects", id), { stage: document.getElementById("st-" + id).value, access: checked("ac-" + id) });
+      const g = k => document.getElementById(k);
+      const p = projects.find(d => d.id === id).data();
+      const title = g("et-" + id).value.trim();
+      if (!title) { setMsg("m-" + id, "Title can't be empty.", true); return; }
+      const updates = (p.updates || []).map((u, i) => g(`ux-${id}-${i}`).checked ? null
+        : { date: day(g(`ud-${id}-${i}`).value || isoDay(u.date)), text: g(`ut-${id}-${i}`).value.trim() })
+        .filter(u => u && u.text);
+      await updateDoc(doc(db, "projects", id), {
+        title, summary: g("es-" + id).value.trim(), details: g("ed-" + id).value.trim(), updates,
+        stage: g("st-" + id).value, access: checked("ac-" + id)
+      });
       setMsg("m-" + id, "Saved.");
+      setTimeout(adminView, 600);
     } catch (err) { setMsg("m-" + id, nice(err), true); }
+  });
+  $view.querySelectorAll("[data-save-post]").forEach(b => b.onclick = async () => {
+    const id = b.getAttribute("data-save-post");
+    const g = k => document.getElementById(k).value.trim();
+    if (!g("pt-" + id) || !g("pb-" + id)) { setMsg("mp-" + id, "Title and body can't be empty.", true); return; }
+    setMsg("mp-" + id, "Saving…");
+    try {
+      await updateDoc(doc(db, "posts", id), { title: g("pt-" + id), date: day(g("pd-" + id)), body: g("pb-" + id) });
+      setMsg("mp-" + id, "Saved."); setTimeout(adminView, 600);
+    } catch (err) { setMsg("mp-" + id, nice(err), true); }
   });
   const del = (attr, coll, label, after) => $view.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = async () => {
     if (!confirm(`Delete this ${label}? This can't be undone.`)) return;
